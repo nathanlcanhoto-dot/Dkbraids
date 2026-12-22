@@ -1,0 +1,120 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: #0F0F0F;
+  --color-card: #1A1A1A;
+  --color-line: #2A2A2A;
+  --color-champagne: #C6A15B;
+  --color-muted: #A8A8A8;
+  --font-display: "Montserrat", "Poppins", system-ui, sans-serif;
+  --font-body: "Poppins", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background-color: #121212;
+    color: #FFFFFF;
+    font-family: var(--font-body);
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+    overflow-y: auto;
+  }
+
+  body {
+    background-color: #121212;
+    color: #FFFFFF;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+:root {
+  --dk-accent: #C9A86A;
+  --dk-pink: #E8A0B4;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.card-noir {
+  background-color: #1C1C1E;
+  border-radius: 16px;
+  border: 1px solid #2A2A2E;
+}
+
+body.dk-modal-open {
+  overflow: hidden;
+}
+
+body.dk-modal-open .dk-bottom-nav {
+  display: none !important;
+}
+
+.gold-rule {
+  height: 1px;
+  background-color: color-mix(in srgb, var(--dk-accent) 45%, transparent);
+}
+
+.text-dk-accent {
+  color: var(--dk-accent);
+}
+
+.bg-dk-accent {
+  background-color: var(--dk-accent);
+}
+
+.border-dk-accent {
+  border-color: var(--dk-accent);
+}
+
+.text-dk-pink {
+  color: var(--dk-pink);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.18s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-up,
+  .animate-fade-in {
+    animation: none;
+  }
+}

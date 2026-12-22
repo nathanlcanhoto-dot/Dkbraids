@@ -1,0 +1,6 @@
+{
+  "name": "DK BRAIDS",
+  "description": "App de agendamento para trancista DK Braids em Guarulhos - SP. Agende Box Braids, Nagô, Crochet, Twist e Trança Infantil com sinal via Pix.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
