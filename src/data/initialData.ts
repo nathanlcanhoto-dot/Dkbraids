@@ -1,5 +1,4 @@
 import { Booking, ClientRecord, Service } from '../types';
-import { getTodayIso, STUDIO_INFO } from '../utils/storage';
 
 export const HERO_COVER_IMAGE = '/src/assets/images/hero_dk_cover_1797904221150.jpg';
 
@@ -157,133 +156,21 @@ export const INITIAL_SERVICES: Service[] = [
   },
 ];
 
-export function createInitialBookings(): Booking[] {
-  const today = getTodayIso();
-  return [
-    {
-      id: 'bk-seed-1',
-      serviceId: 'box-braids-longa',
-      serviceName: 'Box Braids Longa',
-      servicePrice: 280,
-      serviceDuration: '6h',
-      serviceAudience: 'feminino',
-      date: today,
-      time: '09:00',
-      clientName: 'Camila Oliveira',
-      whatsapp: '(11) 98412-3310',
-      hairType: 'Crespo',
-      material: 'Com material da DK',
-      status: 'Confirmado',
-      depositAmount: 140,
-      depositPercent: 50,
-      depositPaid: true,
-      createdAt: `${today}T08:00:00`,
-      isClientCreated: false,
-    },
-    {
-      id: 'bk-seed-2',
-      serviceId: 'crochet-braids',
-      serviceName: 'Crochet Braids',
-      servicePrice: 190,
-      serviceDuration: '3h',
-      serviceAudience: 'feminino',
-      date: today,
-      time: '13:30',
-      clientName: 'Beatriz Santos',
-      whatsapp: '(11) 97125-8840',
-      hairType: 'Cacheado',
-      material: 'Com meu material',
-      status: 'Aguardando sinal',
-      depositAmount: 95,
-      depositPercent: 50,
-      depositPaid: false,
-      createdAt: `${today}T08:15:00`,
-      isClientCreated: false,
-    },
-    {
-      id: 'bk-seed-3',
-      serviceId: 'twist-passa-fita',
-      serviceName: 'Twist / Passa Fita',
-      servicePrice: 170,
-      serviceDuration: '3h30',
-      serviceAudience: 'feminino',
-      date: today,
-      time: '16:00',
-      clientName: 'Larissa Mendes',
-      whatsapp: '(11) 96309-4421',
-      hairType: 'Transição',
-      material: 'Com material da DK',
-      status: 'Confirmado',
-      depositAmount: 85,
-      depositPercent: 50,
-      depositPaid: true,
-      createdAt: `${today}T08:30:00`,
-      isClientCreated: false,
-    },
-  ];
+export const SEED_CLIENT_IDS = new Set([
+  'cli-1',
+  'cli-2',
+  'cli-3',
+  'cli-4',
+  'cli-5',
+  'cli-6',
+]);
+
+export function isSeedBooking(booking: Pick<Booking, 'id'>): boolean {
+  return booking.id.startsWith('bk-seed-');
 }
 
-export const INITIAL_CLIENTS: ClientRecord[] = [
-  {
-    id: 'cli-1',
-    name: 'Camila Oliveira',
-    whatsapp: '(11) 98412-3310',
-    lastStyle: 'Box Braids Longa',
-    visits: 7,
-    isVip: true,
-    loyaltyCount: 2,
-    loyaltyBookingIds: [],
-  },
-  {
-    id: 'cli-2',
-    name: 'Larissa Mendes',
-    whatsapp: '(11) 96309-4421',
-    lastStyle: 'Twist / Passa Fita',
-    visits: 5,
-    isVip: true,
-    loyaltyCount: 5,
-    loyaltyBookingIds: [],
-  },
-  {
-    id: 'cli-3',
-    name: 'Beatriz Santos',
-    whatsapp: '(11) 97125-8840',
-    lastStyle: 'Crochet Braids',
-    visits: 3,
-    isVip: false,
-    loyaltyCount: 3,
-    loyaltyBookingIds: [],
-  },
-  {
-    id: 'cli-4',
-    name: 'Juliana Ferreira',
-    whatsapp: '(11) 99204-1187',
-    lastStyle: 'Nagô com Design',
-    visits: 4,
-    isVip: false,
-    loyaltyCount: 4,
-    loyaltyBookingIds: [],
-  },
-  {
-    id: 'cli-5',
-    name: 'Amanda Costa',
-    whatsapp: '(11) 95831-7602',
-    lastStyle: 'Fulani Braids',
-    visits: 6,
-    isVip: true,
-    loyaltyCount: 1,
-    loyaltyBookingIds: [],
-  },
-  {
-    id: 'cli-6',
-    name: 'Fernanda Ribeiro',
-    whatsapp: '(11) 94518-2954',
-    lastStyle: 'Box Braids Curta / Bob',
-    visits: 2,
-    isVip: false,
-    loyaltyCount: 2,
-    loyaltyBookingIds: [],
-  },
-];
+export function createInitialBookings(): Booking[] {
+  return [];
+}
 
-export const BASE_MONTHLY_CLIENTS = 28;
+export const INITIAL_CLIENTS: ClientRecord[] = [];

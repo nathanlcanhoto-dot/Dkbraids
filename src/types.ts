@@ -102,7 +102,10 @@ export interface Booking {
   paymentMethod?: PaymentMethod;
   createdAt: string;
   completedAt?: string; // ISO timestamp when marked Concluído / Concluído e Pago
+  lateMinutes?: number; // Optional recorded arrival delay in minutes
+  attendanceStep?: 'chegou' | 'comecou' | 'terminou'; // DK daily workflow step
   isClientCreated?: boolean;
+  cliente_id?: string; // Unique client account ID (ready for Firebase)
 }
 
 export interface ClientRecord {
@@ -122,13 +125,18 @@ export interface ClientRecord {
   wasInactiveRecovered?: boolean;
   recoveredAt?: string;
   birthdayConvertedMonth?: string; // YYYY-MM
+  createdAt?: string; // ISO timestamp when client account was created
+  consentAcceptedAt?: string; // ISO timestamp when privacy checkbox was accepted
 }
 
 export interface BlockedEntry {
   id: string;
   date: string; // YYYY-MM-DD
   time?: string; // HH:mm (optional: if omitted, full day blocked)
-  reason: BlockReason;
+  reason: BlockReason | string;
+  groupId?: string; // Shared ID for multi-day period blocks
+  rangeStart?: string; // YYYY-MM-DD (original period start)
+  rangeEnd?: string; // YYYY-MM-DD (original period end)
 }
 
 export interface Expense {

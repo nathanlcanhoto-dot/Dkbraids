@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowLeft, Lock, LogOut } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, Eye, Lock, LogOut } from 'lucide-react';
 import {
   AppSettings,
   BlockedEntry,
@@ -18,9 +18,11 @@ import {
 import { DEFAULT_PROFILE_PHOTO } from '../data/defaultSettings';
 import { DkLogo } from './DkLogo';
 import { AdminAgendaTab } from './admin/AdminAgendaTab';
+import { AdminBlockScheduleTab } from './admin/AdminBlockScheduleTab';
 import { AdminClientsTab } from './admin/AdminClientsTab';
 import { AdminCouponsTab } from './admin/AdminCouponsTab';
-import { AdminDashboard } from './admin/AdminDashboard';
+import { AdminHomeTab } from './admin/AdminHomeTab';
+import { AdminTodayTab } from './admin/AdminTodayTab';
 import { AdminFinanceTab } from './admin/AdminFinanceTab';
 import { AdminGalleryTab } from './admin/AdminGalleryTab';
 import { AdminReputationTab } from './admin/AdminReputationTab';
@@ -41,13 +43,20 @@ interface AdminScreenProps {
   settings: AppSettings;
   monthlyGoal: number;
   isAuthenticated: boolean;
+  activeTab?: AdminTab;
+  onChangeTab?: (tab: AdminTab) => void;
   onLogin: () => void;
   onLogout: () => void;
   onUpdateMonthlyGoal: (goal: number) => void;
   onSaveSettings: (settings: AppSettings) => void;
   onResetSettings: () => void;
   onPreviewAsClient: () => void;
+  onOpenNewBooking?: () => void;
   onUpdateBookingStatus: (bookingId: string, status: BookingStatus) => void;
+  onUpdateAttendanceStep: (
+    bookingId: string,
+    step: 'chegou' | 'comecou' | 'terminou'
+  ) => void;
   onToggleDepositPaid: (bookingId: string, method?: PaymentMethod) => void;
   onToggleRemainingPaid: (bookingId: string, method?: PaymentMethod) => void;
   onToggleBlowdryFee: (bookingId: string) => void;
@@ -85,7 +94,10 @@ interface AdminScreenProps {
   onExit: () => void;
 }
 
-type AdminTab =
+export type AdminTab =
+  | 'inicio'
+  | 'hoje'
+  | 'bloquear'
   | 'agenda'
   | 'retornos'
   | 'servicos'
@@ -94,7 +106,8 @@ type AdminTab =
   | 'clientes'
   | 'reputacao'
   | 'financeiro'
-  | 'personalizar';
+  | 'personalizar'
+  | 'testes';
 
 export const AdminScreen: React.FC<AdminScreenProps> = ({
   services,
@@ -109,13 +122,17 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
   settings,
   monthlyGoal,
   isAuthenticated,
+  activeTab: controlledActiveTab,
+  onChangeTab,
   onLogin,
   onLogout,
   onUpdateMonthlyGoal,
   onSaveSettings,
   onResetSettings,
   onPreviewAsClient,
+  onOpenNewBooking,
   onUpdateBookingStatus,
+  onUpdateAttendanceStep,
   onToggleDepositPaid,
   onToggleRemainingPaid,
   onToggleBlowdryFee,
@@ -151,8 +168,17 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
 }) => {
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
-  const [activeTab, setActiveTab] = useState<AdminTab>('agenda');
+  const [internalActiveTab, setInternalActiveTab] = useState<AdminTab>('inicio');
   const [clientsFilter, setClientsFilter] = useState<'todas' | 'sumidas'>('todas');
+
+  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const setActiveTab = (tab: AdminTab) => {
+    if (onChangeTab) {
+      onChangeTab(tab);
+    } else {
+      setInternalActiveTab(tab);
+    }
+  };
 
   // Password gate kept untouched
   const handlePasswordSubmit = (e: React.FormEvent) => {
@@ -276,55 +302,104 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
 
       <div className="gold-rule" aria-hidden="true" />
 
-      {/* Real Dashboard + Phase 4 Automations */}
-      <AdminDashboard
-        bookings={bookings}
-        clients={clients}
-        services={services}
-        reviews={reviews}
-        settings={settings}
-        monthlyGoal={monthlyGoal}
-        onUpdateMonthlyGoal={onUpdateMonthlyGoal}
-        onNavigateTab={(tab) => setActiveTab(tab)}
-      />
+      {activeTab !== 'inicio' && (
+        <button
+          type="button"
+          onClick={() => setActiveTab('inicio')}
+          className="inline-flex items-center gap-1.5 text-xs text-[#C9A86A] hover:text-white transition-colors cursor-pointer"
+        >
+          <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.8} />
+          Voltar ao Início
+        </button>
+      )}
 
-      <div className="gold-rule" aria-hidden="true" />
+      {activeTab === 'inicio' && (
+        <AdminHomeTab
+          bookings={bookings}
+          onNavigateAdmin={(tab) => {
+            setActiveTab(tab);
+          }}
+        />
+      )}
 
-      {/* Main Admin Tabs */}
-      <div className="flex items-center gap-5 sm:gap-6 overflow-x-auto no-scrollbar border-b border-[#242424]">
-        {(
-          [
-            { id: 'agenda', label: 'Agenda' },
-            { id: 'retornos', label: 'Retornos' },
-            { id: 'servicos', label: 'Serviços' },
-            { id: 'galeria', label: 'Galeria' },
-            { id: 'cupons', label: 'Cupons' },
-            { id: 'clientes', label: 'Clientes' },
-            { id: 'reputacao', label: 'Reputação' },
-            { id: 'financeiro', label: 'Financeiro' },
-            { id: 'personalizar', label: 'Personalizar' },
-          ] as Array<{ id: AdminTab; label: string }>
-        ).map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
+      {activeTab === 'testes' && (
+        <section className="space-y-4 animate-fade-in">
+          <div className="space-y-1">
+            <h2 className="font-display text-lg font-bold text-white tracking-[0.04em]">
+              Testes
+            </h2>
+            <p className="text-xs text-[#A1A1AA]">
+              Teste rapidamente a visão e o fluxo de agendamento das clientes.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <button
-              key={tab.id}
+              type="button"
+              onClick={onPreviewAsClient}
+              className="rounded-[14px] bg-[#1C1C1E] border border-[#C9A86A]/55 hover:border-[#C9A86A] p-4 flex items-center gap-3 text-left cursor-pointer transition-colors"
+            >
+              <span className="w-10 h-10 rounded-[10px] bg-[#141414] border border-[#2A2A2E] flex items-center justify-center shrink-0">
+                <Eye className="w-5 h-5 text-[#C9A86A]" strokeWidth={1.7} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-white">
+                  Ver como cliente
+                </p>
+                <p className="text-[11px] text-[#A1A1AA]">
+                  Abre o app exatamente como a cliente vê.
+                </p>
+              </div>
+            </button>
+
+            <button
               type="button"
               onClick={() => {
-                if (tab.id === 'clientes') setClientsFilter('todas');
-                setActiveTab(tab.id);
+                if (onOpenNewBooking) {
+                  onOpenNewBooking();
+                } else {
+                  onPreviewAsClient();
+                }
               }}
-              className={`pb-3 text-xs tracking-[0.1em] uppercase whitespace-nowrap shrink-0 border-b transition-colors cursor-pointer ${
-                isActive
-                  ? 'text-dk-accent font-medium border-dk-accent'
-                  : 'text-[#A8A8A8] border-transparent hover:text-white'
-              }`}
+              className="rounded-[14px] bg-[#1C1C1E] border border-[#C9A86A]/55 hover:border-[#C9A86A] p-4 flex items-center gap-3 text-left cursor-pointer transition-colors"
             >
-              {tab.label}
+              <span className="w-10 h-10 rounded-[10px] bg-[#141414] border border-[#2A2A2E] flex items-center justify-center shrink-0">
+                <CalendarPlus className="w-5 h-5 text-[#C9A86A]" strokeWidth={1.7} />
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-white">
+                  Testar agendamento
+                </p>
+                <p className="text-[11px] text-[#A1A1AA]">
+                  Percorre o passo a passo de reserva.
+                </p>
+              </div>
             </button>
-          );
-        })}
-      </div>
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'hoje' && (
+        <AdminTodayTab
+          bookings={bookings}
+          clients={clients}
+          settings={settings}
+          onUpdateAttendanceStep={onUpdateAttendanceStep}
+          onOpenBlockSchedule={() => setActiveTab('bloquear')}
+          onViewNextDays={() => setActiveTab('agenda')}
+        />
+      )}
+
+      {activeTab === 'bloquear' && (
+        <AdminBlockScheduleTab
+          bookings={bookings}
+          blockedEntries={blockedEntries}
+          settings={settings}
+          onAddBlock={onAddBlock}
+          onRemoveBlock={onRemoveBlock}
+          onUpdateBookingStatus={onUpdateBookingStatus}
+        />
+      )}
 
       {activeTab === 'agenda' && (
         <AdminAgendaTab
@@ -420,10 +495,16 @@ export const AdminScreen: React.FC<AdminScreenProps> = ({
       {activeTab === 'financeiro' && (
         <AdminFinanceTab
           bookings={bookings}
+          clients={clients}
           services={services}
+          reviews={reviews}
           expenses={expenses}
+          settings={settings}
+          monthlyGoal={monthlyGoal}
+          onUpdateMonthlyGoal={onUpdateMonthlyGoal}
           onAddExpense={onAddExpense}
           onDeleteExpense={onDeleteExpense}
+          onNavigateTab={(tab) => setActiveTab(tab)}
         />
       )}
 

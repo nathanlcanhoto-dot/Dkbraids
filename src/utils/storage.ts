@@ -25,6 +25,7 @@ export const STORAGE_KEYS = {
   reviews: 'dk_braids_reviews_v1',
   settings: 'dk_braids_settings_v1',
   catalogGender: 'dk_braids_catalog_gender_v1',
+  currentClientId: 'dk_braids_current_client_id_v1',
 } as const;
 
 export const STUDIO_INFO = {
@@ -561,6 +562,58 @@ export function getAvailableDates(count = 14): Array<{
   return results;
 }
 
+export function getAvailableDatesForMonth(
+  year: number,
+  monthIndex: number
+): Array<{
+  iso: string;
+  weekdayShort: string;
+  dayNumber: string;
+  monthShort: string;
+  isToday: boolean;
+}> {
+  const weekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const months = [
+    'Jan',
+    'Fev',
+    'Mar',
+    'Abr',
+    'Mai',
+    'Jun',
+    'Jul',
+    'Ago',
+    'Set',
+    'Out',
+    'Nov',
+    'Dez',
+  ];
+  const results: Array<{
+    iso: string;
+    weekdayShort: string;
+    dayNumber: string;
+    monthShort: string;
+    isToday: boolean;
+  }> = [];
+
+  const todayIso = getTodayIso();
+  const cursor = new Date(year, monthIndex, 1, 12, 0, 0, 0);
+
+  while (cursor.getMonth() === monthIndex) {
+    const iso = toIsoDate(cursor);
+    if (cursor.getDay() !== 0 && iso >= todayIso) {
+      results.push({
+        iso,
+        weekdayShort: weekdays[cursor.getDay()],
+        dayNumber: String(cursor.getDate()).padStart(2, '0'),
+        monthShort: months[cursor.getMonth()],
+        isToday: iso === todayIso,
+      });
+    }
+    cursor.setDate(cursor.getDate() + 1);
+  }
+  return results;
+}
+
 export function formatDateBR(iso: string): string {
   const parts = iso.split('-');
   if (parts.length !== 3) return iso;
@@ -705,30 +758,37 @@ export function saveToStorage<T>(key: string, value: T): void {
 
 export function upsertClientRecord(
   clients: ClientRecord[],
-  booking: Pick<Booking, 'clientName' | 'whatsapp' | 'serviceName' | 'date'>
+  booking: Pick<Booking, 'clientName' | 'whatsapp' | 'serviceName' | 'date' | 'cliente_id'>
 ): ClientRecord[] {
   const normalizedPhone = booking.whatsapp.replace(/\D/g, '');
-  const existingIdx = clients.findIndex(
-    (c) =>
+  const existingIdx = clients.findIndex((c) => {
+    if (booking.cliente_id) {
+      return c.id === booking.cliente_id;
+    }
+    return (
       (normalizedPhone && c.whatsapp.replace(/\D/g, '') === normalizedPhone) ||
-      c.name.trim().toLowerCase() === booking.clientName.trim().toLowerCase()
-  );
+      (!normalizedPhone &&
+        c.name.trim().toLowerCase() === booking.clientName.trim().toLowerCase())
+    );
+  });
 
   if (existingIdx >= 0) {
     const updated = [...clients];
     updated[existingIdx] = {
       ...updated[existingIdx],
+      name: booking.clientName.trim() || updated[existingIdx].name,
       lastStyle: booking.serviceName,
       lastDate: booking.date,
       visits: updated[existingIdx].visits + 1,
       whatsapp: booking.whatsapp,
+      createdAt: updated[existingIdx].createdAt ?? new Date().toISOString(),
     };
     return updated;
   }
 
   return [
     {
-      id: `cli-${Date.now()}`,
+      id: booking.cliente_id || `cli-${Date.now()}`,
       name: booking.clientName.trim(),
       whatsapp: booking.whatsapp,
       lastStyle: booking.serviceName,
@@ -736,6 +796,7 @@ export function upsertClientRecord(
       visits: 1,
       isVip: false,
       notes: '',
+      createdAt: new Date().toISOString(),
     },
     ...clients,
   ];

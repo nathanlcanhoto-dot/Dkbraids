@@ -31,7 +31,8 @@ interface MyBookingsScreenProps {
   activeClient?: ClientRecord | null;
   clients: ClientRecord[];
   settings?: AppSettings;
-  onSelectClientName: (name: string) => void;
+  unauthorizedBookingNotice?: boolean;
+  onDismissUnauthorizedNotice?: () => void;
   onUseLoyaltyDiscount: (clientId: string) => void;
   onSubmitReview: (review: Omit<ReviewRecord, 'id' | 'createdAt' | 'isPublic'>) => void;
   onCancelBooking: (bookingId: string) => void;
@@ -74,7 +75,8 @@ export const MyBookingsScreen: React.FC<MyBookingsScreenProps> = ({
   activeClient,
   clients,
   settings = DEFAULT_APP_SETTINGS,
-  onSelectClientName,
+  unauthorizedBookingNotice,
+  onDismissUnauthorizedNotice,
   onUseLoyaltyDiscount,
   onSubmitReview,
   onCancelBooking,
@@ -111,6 +113,26 @@ export const MyBookingsScreen: React.FC<MyBookingsScreenProps> = ({
         </button>
       </div>
 
+      {unauthorizedBookingNotice && (
+        <div
+          role="alert"
+          className="card-noir border-[#C9A86A]/45 p-4 flex items-center justify-between gap-3"
+        >
+          <p className="text-sm text-white font-medium">
+            Esse agendamento não é seu.
+          </p>
+          {onDismissUnauthorizedNotice && (
+            <button
+              type="button"
+              onClick={onDismissUnauthorizedNotice}
+              className="text-xs text-[#A1A1AA] hover:text-white cursor-pointer shrink-0"
+            >
+              Fechar
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Post-service review cards (2h after completion) */}
       {pendingReviews.map((bk) => (
         <PostServiceReviewCard
@@ -126,7 +148,6 @@ export const MyBookingsScreen: React.FC<MyBookingsScreenProps> = ({
         clients={clients}
         target={settings.loyaltyTarget}
         discountPercent={settings.loyaltyDiscountPercent}
-        onSelectClientName={onSelectClientName}
         onUseLoyaltyDiscount={onUseLoyaltyDiscount}
       />
 
@@ -142,7 +163,7 @@ export const MyBookingsScreen: React.FC<MyBookingsScreenProps> = ({
             onClick={onStartBooking}
             className="h-[52px] px-8 rounded-[12px] bg-[#C6A15B] hover:bg-[#D4B06A] text-[#0F0F0F] font-display text-xs font-bold tracking-[0.12em] uppercase cursor-pointer"
           >
-            Agendar Horário
+            Agendar agora
           </button>
         </div>
       ) : (
@@ -184,7 +205,7 @@ export const MyBookingsScreen: React.FC<MyBookingsScreenProps> = ({
                       {booking.serviceName}
                     </h2>
                     <p className="text-xs text-[#A8A8A8] mt-1 tabular-nums font-light">
-                      {formatDateBR(booking.date)} · {booking.time} · {booking.clientName}
+                      {formatDateBR(booking.date)} · {booking.time} · {activeClient?.name || booking.clientName}
                     </p>
                     {booking.discountAmount && booking.discountAmount > 0 && (
                       <p className="text-[11px] text-emerald-400 mt-1 tabular-nums">

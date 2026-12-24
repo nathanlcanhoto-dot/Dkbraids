@@ -44,15 +44,6 @@ export const AboutDrikaModal: React.FC<AboutDrikaModalProps> = ({
   const photoSrc =
     settings.aboutPhoto?.trim() || DEFAULT_ABOUT_PHOTO;
 
-  const chips = (
-    settings.aboutHighlights?.length
-      ? settings.aboutHighlights
-      : DEFAULT_APP_SETTINGS.aboutHighlights
-  )
-    .map((item) => item?.trim() ?? '')
-    .filter(Boolean)
-    .slice(0, 4);
-
   const locationText =
     settings.aboutLocation?.trim() ||
     DEFAULT_APP_SETTINGS.aboutLocation ||
@@ -91,37 +82,25 @@ export const AboutDrikaModal: React.FC<AboutDrikaModalProps> = ({
           </div>
 
           {/* Scrollable text content strictly below the photo */}
-          <div className="px-4 sm:px-5 pt-5 pb-[120px] space-y-4 bg-[#121212]">
-            <div className="space-y-1">
-              <h2
-                id="about-drika-modal-title"
-                className="font-display text-[18px] font-medium text-white leading-snug"
-              >
-                {settings.aboutTitle?.trim() || DEFAULT_APP_SETTINGS.aboutTitle}
-              </h2>
-              <p className="text-[13px] text-[#A1A1AA]">{locationText}</p>
+          <div className="px-4 sm:px-5 pt-5 pb-[120px] bg-[#121212]">
+            <div className="space-y-4">
+              <div className="space-y-1">
+                <h2
+                  id="about-drika-modal-title"
+                  className="font-display text-[18px] font-medium text-white leading-snug"
+                >
+                  {settings.aboutTitle?.trim() || DEFAULT_APP_SETTINGS.aboutTitle}
+                </h2>
+                <p className="text-[13px] text-[#A1A1AA]">{locationText}</p>
+              </div>
+
+              <p className="text-[13px] sm:text-sm text-[#E4E4E7] leading-relaxed whitespace-pre-line">
+                {settings.aboutBio?.trim() || DEFAULT_APP_SETTINGS.aboutBio}
+              </p>
             </div>
 
-            <p className="text-[13px] sm:text-sm text-[#E4E4E7] leading-relaxed whitespace-pre-line">
-              {settings.aboutBio?.trim() || DEFAULT_APP_SETTINGS.aboutBio}
-            </p>
-
-            {/* 4 clean chips in 2 columns */}
-            {chips.length > 0 && (
-              <div className="grid grid-cols-2 gap-2.5 pt-1">
-                {chips.map((text, idx) => (
-                  <div
-                    key={`${idx}-${text.slice(0, 10)}`}
-                    className="rounded-[12px] bg-[#1C1C1E] border border-[#2A2A2E] p-3 text-[12px] text-white leading-relaxed"
-                  >
-                    {text}
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Action buttons */}
-            <div className="space-y-2.5 pt-3">
+            {/* Action buttons with exact 20px gap below the text */}
+            <div className="mt-[20px] space-y-2.5">
               <button
                 type="button"
                 onClick={onBookNow}

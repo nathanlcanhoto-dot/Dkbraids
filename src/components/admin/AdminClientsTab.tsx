@@ -104,11 +104,15 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({
     const phoneDigits = client.whatsapp.replace(/\D/g, '');
     const lowerName = client.name.trim().toLowerCase();
     return bookings
-      .filter(
-        (b) =>
+      .filter((b) => {
+        if (b.cliente_id) {
+          return b.cliente_id === client.id;
+        }
+        return (
           (phoneDigits && b.whatsapp.replace(/\D/g, '') === phoneDigits) ||
-          b.clientName.trim().toLowerCase() === lowerName
-      )
+          (!phoneDigits && b.clientName.trim().toLowerCase() === lowerName)
+        );
+      })
       .sort((a, b) => b.date.localeCompare(a.date));
   };
 
@@ -276,6 +280,48 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({
           (sum, b) => sum + getBookingPaidAmount(b),
           0
         );
+        const nonCancelledHistory = history.filter((b) => b.status !== 'Cancelado');
+        const salonBlowdryCount = nonCancelledHistory.filter((b) => b.blowdryFeeApplied).length;
+        const readyHairCount = nonCancelledHistory.filter(
+          (b) => b.hairPrepConfirmed && !b.blowdryFeeApplied
+        ).length;
+        const blowdryPreferenceText =
+          salonBlowdryCount === 0 && readyHairCount === 0
+            ? 'Sem dados ainda'
+            : salonBlowdryCount > readyHairCount
+              ? `Prefere: Fazer escova na hora (${salonBlowdryCount}x)`
+              : readyHairCount > salonBlowdryCount
+                ? `Prefere: Já vem pronta (${readyHairCount}x)`
+                : `Prefere: Alterna (${readyHairCount}x pronta / ${salonBlowdryCount}x salão)`;
+
+        const recordedDelays = history.filter(
+          (b): b is Booking & { lateMinutes: number } =>
+            typeof b.lateMinutes === 'number' && Number.isFinite(b.lateMinutes) && b.lateMinutes >= 0
+        );
+        const avgDelayText =
+          recordedDelays.length > 0
+            ? `Atraso médio: ${Math.round(
+                recordedDelays.reduce((sum, b) => sum + b.lateMinutes, 0) /
+                  recordedDelays.length
+              )} min`
+            : 'Atraso médio: Sem registro';
+
+        const noShowCount = history.filter((b) => b.status === 'Faltou').length;
+        const cancelledCount = history.filter((b) => b.status === 'Cancelado').length;
+
+        const favoriteSource = nonCancelledHistory.length > 0 ? nonCancelledHistory : history;
+        const serviceCounts = new Map<string, number>();
+        favoriteSource.forEach((b) => {
+          const name = b.serviceName?.trim();
+          if (!name) return;
+          serviceCounts.set(name, (serviceCounts.get(name) ?? 0) + 1);
+        });
+        let favoriteService: { name: string; count: number } | null = null;
+        serviceCounts.forEach((count, name) => {
+          if (!favoriteService || count > favoriteService.count) {
+            favoriteService = { name, count };
+          }
+        });
         const loyaltyCount = getClientLoyaltyCount(selectedClient);
         const clientReferrals = getClientReferrals(selectedClient);
         const completedReferrals = clientReferrals.filter((r) => r.completed);
@@ -316,6 +362,11 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({
                   {selectedClient.whatsapp} · {selectedClient.visits}{' '}
                   {selectedClient.visits === 1 ? 'visita' : 'visitas'}
                 </p>
+                {selectedClient.createdAt && (
+                  <p className="text-[11px] text-[#C9A86A] tabular-nums mt-0.5">
+                    Conta criada em {formatDateBR(selectedClient.createdAt.slice(0, 10))}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-1.5 mt-1.5">
                   {selectedClient.wasInactiveRecovered && (
                     <span className="px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/35 text-[10px] text-emerald-300 uppercase">
@@ -557,7 +608,7 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({
                       selectedClient.isVip ? 'fill-[#0F0F0F]' : 'text-[#C6A15B]'
                     }`}
                   />
-                  {selectedClient.isVip ? 'Cliente VIP' : 'Marcar VIP'}
+                  {selectedClient.isVip ? 'Cliente VIP' : 'Marcar Cliente VIP'}
                 </button>
 
                 <a
@@ -574,28 +625,29 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({
                 </a>
               </div>
 
-              {/* Notes */}
+              {/* Notes (DK-only) */}
               <div className="space-y-2">
                 <label className="block text-xs text-[#A8A8A8]">
-                  Observações (Alergia a..., Prefere..., Cabelo sensível)
+                  Anotações da DK{' '}
+                  <span className="text-[11px] text-[#71717A]">(só você vê)</span>
                 </label>
                 <textarea
                   rows={3}
                   value={notesDraft}
                   onChange={(e) => setNotesDraft(e.target.value)}
-                  placeholder="Ex: Cabelo sensível, prefere divisão fina..."
-                  className="w-full p-3 rounded-[10px] bg-[#141414] border border-[#2A2A2A] text-white text-xs focus:outline-none focus:border-[#C6A15B]"
+                  placeholder="Ex: Cliente gosta de trança mais grossa, tem couro cabeludo sensível, prefere horário da manhã"
+                  className="w-full p-3 rounded-[10px] bg-[#141414] border border-[#2A2A2A] text-white placeholder:text-[#666666] text-xs focus:outline-none focus:border-[#C9A86A]"
                 />
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] text-emerald-400">
-                    {savedNotesToast ? 'Observação salva!' : ''}
+                    {savedNotesToast ? 'Anotação salva!' : ''}
                   </span>
                   <button
                     type="button"
                     onClick={handleSaveNotes}
-                    className="h-8 px-4 rounded-[8px] bg-[#C6A15B] text-[#0F0F0F] text-xs font-bold cursor-pointer"
+                    className="h-8 px-4 rounded-[8px] bg-[#C9A86A] hover:opacity-90 text-[#121212] text-xs font-semibold cursor-pointer transition-colors"
                   >
-                    Salvar observação
+                    Salvar anotação
                   </button>
                 </div>
               </div>
@@ -631,6 +683,31 @@ export const AdminClientsTab: React.FC<AdminClientsTabProps> = ({
                     ))}
                   </div>
                 )}
+              </div>
+              {/* Automatic Preferences (DK-only) */}
+              <div className="p-3.5 rounded-[10px] bg-[#141414] border border-[#2A2A2E] space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#C9A86A]">
+                  Preferências
+                </p>
+                <div className="space-y-1.5 text-xs text-[#E4E4E7] tabular-nums">
+                  <p>{blowdryPreferenceText}</p>
+                  <p>{avgDelayText}</p>
+                  <p>
+                    Faltas: {noShowCount} • Cancelamentos: {cancelledCount}
+                  </p>
+                  <p>
+                    Total gasto:{' '}
+                    <span className="text-[#C9A86A] font-semibold">
+                      {formatCurrency(totalSpent)}
+                    </span>
+                  </p>
+                  <p>
+                    Serviço favorito:{' '}
+                    {favoriteService
+                      ? `${(favoriteService as { name: string; count: number }).name} (${(favoriteService as { name: string; count: number }).count}x)`
+                      : 'Nenhum ainda'}
+                  </p>
+                </div>
               </div>
           </ModalSheet>
         );

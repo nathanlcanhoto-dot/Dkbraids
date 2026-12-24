@@ -262,15 +262,6 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({
 
   const activeProfilePhoto = draft.profilePhoto?.trim() || DEFAULT_PROFILE_PHOTO;
   const activeAboutPhoto = draft.aboutPhoto?.trim() || DEFAULT_ABOUT_PHOTO;
-  const safeHighlights =
-    draft.aboutHighlights && draft.aboutHighlights.length >= 4
-      ? draft.aboutHighlights.slice(0, 4)
-      : [
-          draft.aboutHighlights?.[0] ?? DEFAULT_APP_SETTINGS.aboutHighlights[0],
-          draft.aboutHighlights?.[1] ?? DEFAULT_APP_SETTINGS.aboutHighlights[1],
-          draft.aboutHighlights?.[2] ?? DEFAULT_APP_SETTINGS.aboutHighlights[2],
-          draft.aboutHighlights?.[3] ?? DEFAULT_APP_SETTINGS.aboutHighlights[3],
-        ];
   const featuredPhoto = galleryItems.find((g) => g.featured && g.consentGranted);
 
   return (
@@ -887,29 +878,6 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({
               />
             </div>
 
-            <div className="space-y-2.5 pt-2 border-t border-[#2A2A2E]">
-              <p className="text-xs font-medium text-white">
-                4 balõezinhos / chips
-              </p>
-              {safeHighlights.map((text, idx) => (
-                <div key={idx} className="space-y-1">
-                  <label className="block text-[11px] text-[#A1A1AA]">
-                    Balão {idx + 1}
-                  </label>
-                  <input
-                    type="text"
-                    value={text}
-                    onChange={(e) => {
-                      const next = [...safeHighlights];
-                      next[idx] = e.target.value;
-                      setDraft({ ...draft, aboutHighlights: next });
-                    }}
-                    className="w-full h-10 px-3 rounded-[10px] bg-[#1C1C1E] border border-[#2A2A2E] text-white text-xs focus:outline-none focus:border-dk-accent"
-                  />
-                </div>
-              ))}
-            </div>
-
             <button
               type="button"
               onClick={() => commitSave()}
@@ -945,18 +913,6 @@ export const AdminSettingsTab: React.FC<AdminSettingsTabProps> = ({
                 <p className="text-[11px] text-[#E4E4E7] leading-relaxed whitespace-pre-line">
                   {draft.aboutBio || DEFAULT_APP_SETTINGS.aboutBio}
                 </p>
-                <div className="grid grid-cols-2 gap-2 pt-1">
-                  {safeHighlights
-                    .filter((t) => t.trim().length > 0)
-                    .map((text, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-[10px] bg-[#1C1C1E] border border-[#2A2A2E] px-2.5 py-2 text-[11px] text-white leading-snug"
-                      >
-                        {text}
-                      </div>
-                    ))}
-                </div>
               </div>
             </div>
           </div>

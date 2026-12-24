@@ -1,16 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CalendarPlus, Images, Lock } from 'lucide-react';
 import { AboutDrikaModal } from './components/AboutDrikaModal';
-import { AdminScreen } from './components/AdminScreen';
+import { AdminScreen, AdminTab } from './components/AdminScreen';
 import { BookingScreen } from './components/BookingScreen';
+import { ClientAuthScreen } from './components/ClientAuthScreen';
 import { GalleryScreen } from './components/GalleryScreen';
 import { HomeScreen } from './components/HomeScreen';
 import { MyBookingsScreen } from './components/MyBookingsScreen';
-import { BottomTabBar, DesktopTopBar } from './components/NavigationChrome';
+import {
+  AdminNavSection,
+  BottomTabBar,
+  DesktopTopBar,
+} from './components/NavigationChrome';
 import { ProfileScreen } from './components/ProfileScreen';
 import {
   createInitialBookings,
   INITIAL_CLIENTS,
   INITIAL_SERVICES,
+  isSeedBooking,
+  SEED_CLIENT_IDS,
 } from './data/initialData';
 import {
   DEFAULT_APP_SETTINGS,
@@ -52,6 +60,16 @@ import {
   STORAGE_KEYS,
   upsertClientRecord,
 } from './utils/storage';
+import {
+  bookingBelongsToClient,
+  findExistingClientByWhatsApp,
+  generateClientId,
+  getActiveCouponsForClient,
+  getBookingsForClient,
+  getReferralsForClient,
+  isFutureBookingDate,
+  normalizeWhatsAppOnlyDigits,
+} from './utils/clientAccount';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabId>('inicio');
@@ -60,6 +78,13 @@ export default function App() {
     null
   );
   const [adminAuthenticated, setAdminAuthenticated] = useState(false);
+  const [activeAdminSection, setActiveAdminSection] = useState<AdminTab>('inicio');
+  const [blockedAdminRoute, setBlockedAdminRoute] = useState<
+    'hoje' | 'financeiro' | null
+  >(null);
+  const [pendingAdminTarget, setPendingAdminTarget] = useState<
+    'hoje' | 'financeiro' | null
+  >(null);
   const [previewFromAdmin, setPreviewFromAdmin] = useState(false);
   const [showAboutModal, setShowAboutModal] = useState(false);
 
@@ -78,13 +103,19 @@ export default function App() {
 
   const [bookings, setBookings] = useState<Booking[]>(() => {
     const stored = loadFromStorage<Booking[] | null>(STORAGE_KEYS.bookings, null);
-    if (Array.isArray(stored)) return stored;
+    if (Array.isArray(stored)) {
+      return stored.filter((b) => b && !isSeedBooking(b));
+    }
     return createInitialBookings();
   });
 
-  const [clients, setClients] = useState<ClientRecord[]>(() =>
-    loadFromStorage<ClientRecord[]>(STORAGE_KEYS.clients, INITIAL_CLIENTS)
-  );
+  const [clients, setClients] = useState<ClientRecord[]>(() => {
+    const stored = loadFromStorage<ClientRecord[] | null>(STORAGE_KEYS.clients, null);
+    if (Array.isArray(stored)) {
+      return stored.filter((c) => c && !SEED_CLIENT_IDS.has(c.id));
+    }
+    return INITIAL_CLIENTS;
+  });
 
   const [blockedEntries, setBlockedEntries] = useState<BlockedEntry[]>(() =>
     loadFromStorage<BlockedEntry[]>(STORAGE_KEYS.blocked, [])
@@ -117,6 +148,12 @@ export default function App() {
   const [savedClientName, setSavedClientName] = useState<string>(() =>
     loadFromStorage<string>(STORAGE_KEYS.clientName, '')
   );
+
+  const [currentClientId, setCurrentClientId] = useState<string | null>(() =>
+    loadFromStorage<string | null>(STORAGE_KEYS.currentClientId, null)
+  );
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [unauthorizedBookingNotice, setUnauthorizedBookingNotice] = useState(false);
 
   useEffect(() => {
     saveToStorage(STORAGE_KEYS.settings, settings);
@@ -169,6 +206,10 @@ export default function App() {
     saveToStorage(STORAGE_KEYS.clientName, savedClientName);
   }, [savedClientName]);
 
+  useEffect(() => {
+    saveToStorage(STORAGE_KEYS.currentClientId, currentClientId);
+  }, [currentClientId]);
+
   // Automation 5: Auto-create NIVER-[NOME] (15% OFF) coupons for current month birthdays
   useEffect(() => {
     const birthdays = getMonthBirthdayClients(clients);
@@ -210,29 +251,274 @@ export default function App() {
     });
   }, [clients, settings.birthdayDiscountPercent]);
 
-  // Match active client for Loyalty card & Referral section
-  const activeClient = useMemo(() => {
-    const trimmed = savedClientName.trim().toLowerCase();
-    if (trimmed) {
-      const byName = clients.find(
-        (c) => c.name.trim().toLowerCase() === trimmed
-      );
-      if (byName) return byName;
+  // Logged-in client account (strictly isolated per client)
+  const currentClient = useMemo(
+    () =>
+      currentClientId
+        ? clients.find((c) => c.id === currentClientId) ?? null
+        : null,
+    [clients, currentClientId]
+  );
+
+  // Deep-link guard: block opening another client's booking via URL param
+  useEffect(() => {
+    if (!currentClient || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const linkedBookingId =
+      params.get('agendamento') || params.get('booking') || '';
+    if (!linkedBookingId) return;
+    const target = bookings.find((b) => b.id === linkedBookingId);
+    if (!target) return;
+    if (!bookingBelongsToClient(target, currentClient)) {
+      setUnauthorizedBookingNotice(true);
+      setActiveTab('agendas');
+    } else {
+      setUnauthorizedBookingNotice(false);
+      setActiveTab('agendas');
     }
-    const lastClientBooking = bookings.find((b) => b.isClientCreated);
-    if (lastClientBooking) {
-      const phone = lastClientBooking.whatsapp.replace(/\D/g, '');
-      const name = lastClientBooking.clientName.trim().toLowerCase();
-      return (
-        clients.find(
-          (c) =>
-            (phone && c.whatsapp.replace(/\D/g, '') === phone) ||
-            c.name.trim().toLowerCase() === name
-        ) ?? null
+  }, [currentClient?.id, bookings]);
+
+  // Strict per-client slices (Admin still receives full arrays)
+  const clientBookings = useMemo(
+    () => getBookingsForClient(bookings, currentClient),
+    [bookings, currentClient]
+  );
+
+  const clientCoupons = useMemo(
+    () => getActiveCouponsForClient(coupons, currentClient),
+    [coupons, currentClient]
+  );
+
+  const clientReferrals = useMemo(
+    () => getReferralsForClient(referrals, currentClient),
+    [referrals, currentClient]
+  );
+
+  const handleClientAuthEnter = (payload: {
+    name: string;
+    whatsappDigits: string;
+    birthDate?: string;
+    isRecovery: boolean;
+  }): { ok: boolean; error?: string } => {
+    const cleanDigits = normalizeWhatsAppOnlyDigits(payload.whatsappDigits);
+    const trimmedName = payload.name.trim();
+    if (trimmedName.length < 2) {
+      return { ok: false, error: 'Informe seu nome completo.' };
+    }
+    if (cleanDigits.length < 10) {
+      return { ok: false, error: 'Informe seu WhatsApp com DDD (só números).' };
+    }
+
+    const existing = payload.isRecovery
+      ? findExistingClientByWhatsApp(clients, cleanDigits)
+      : undefined;
+    const nowIso = new Date().toISOString();
+
+    if (existing) {
+      const nextName = trimmedName || existing.name.trim();
+      setClients((prev) =>
+        prev.map((c) =>
+          c.id === existing.id
+            ? {
+                ...c,
+                name: nextName,
+                birthDate: payload.birthDate || c.birthDate,
+                createdAt: c.createdAt ?? nowIso,
+                consentAcceptedAt: c.consentAcceptedAt ?? nowIso,
+              }
+            : c
+        )
+      );
+      setBookings((prev) =>
+        prev.map((b) => {
+          const samePhone =
+            normalizeWhatsAppOnlyDigits(b.whatsapp) === cleanDigits;
+          if (!b.cliente_id && samePhone) {
+            return { ...b, cliente_id: existing.id, clientName: nextName };
+          }
+          if (
+            b.cliente_id === existing.id &&
+            nextName &&
+            nextName !== existing.name
+          ) {
+            return { ...b, clientName: nextName };
+          }
+          return b;
+        })
+      );
+      if (nextName && nextName !== existing.name) {
+        setReferrals((prev) =>
+          prev.map((r) =>
+            r.referrerClientId === existing.id ||
+            r.referrerName.trim().toLowerCase() ===
+              existing.name.trim().toLowerCase()
+              ? { ...r, referrerName: nextName, referrerClientId: existing.id }
+              : r
+          )
+        );
+        setCoupons((prev) =>
+          prev.map((c) =>
+            c.assignedClientId === existing.id
+              ? { ...c, assignedClientName: nextName }
+              : c
+          )
+        );
+      }
+      setCurrentClientId(existing.id);
+      setSavedClientName(nextName);
+      setAuthNotice(null);
+      setUnauthorizedBookingNotice(false);
+      setActiveTab('inicio');
+      return { ok: true };
+    }
+
+    const newClient: ClientRecord = {
+      id: generateClientId(),
+      name: trimmedName,
+      whatsapp: cleanDigits,
+      lastStyle: 'Primeira visita',
+      visits: 0,
+      isVip: false,
+      notes: '',
+      loyaltyCount: 0,
+      loyaltyBookingIds: [],
+      birthDate: payload.birthDate || undefined,
+      createdAt: nowIso,
+      consentAcceptedAt: nowIso,
+    };
+    setClients((prev) => [newClient, ...prev]);
+    setCurrentClientId(newClient.id);
+    setSavedClientName(newClient.name);
+    setAuthNotice(null);
+    setUnauthorizedBookingNotice(false);
+    setActiveTab('inicio');
+    return { ok: true };
+  };
+
+  const handleLogoutClient = () => {
+    setCurrentClientId(null);
+    setLoyaltyDiscountClientId(null);
+    setUnauthorizedBookingNotice(false);
+    setAuthNotice(null);
+    setActiveTab('inicio');
+  };
+
+  const handleUpdateCurrentClientProfile = (updates: {
+    name?: string;
+    whatsappDigits?: string;
+    birthDate?: string;
+  }): { ok: boolean; error?: string } => {
+    if (!currentClient) return { ok: false, error: 'Conta não encontrada.' };
+
+    if (updates.whatsappDigits !== undefined) {
+      const clean = normalizeWhatsAppOnlyDigits(updates.whatsappDigits);
+      if (clean.length < 10) {
+        return { ok: false, error: 'Informe um WhatsApp válido com DDD.' };
+      }
+      const conflict = clients.find(
+        (c) =>
+          c.id !== currentClient.id &&
+          normalizeWhatsAppOnlyDigits(c.whatsapp) === clean
+      );
+      if (conflict) {
+        return {
+          ok: false,
+          error: 'Esse WhatsApp já está vinculado a outra conta.',
+        };
+      }
+    }
+
+    if (updates.name !== undefined && updates.name.trim().length < 2) {
+      return { ok: false, error: 'Informe um nome válido.' };
+    }
+
+    const nextName =
+      updates.name !== undefined ? updates.name.trim() : currentClient.name;
+
+    setClients((prev) =>
+      prev.map((c) => {
+        if (c.id !== currentClient.id) return c;
+        return {
+          ...c,
+          name: nextName,
+          whatsapp:
+            updates.whatsappDigits !== undefined
+              ? normalizeWhatsAppOnlyDigits(updates.whatsappDigits)
+              : c.whatsapp,
+          birthDate:
+            updates.birthDate !== undefined
+              ? updates.birthDate || undefined
+              : c.birthDate,
+        };
+      })
+    );
+
+    if (updates.name !== undefined && nextName !== currentClient.name) {
+      const oldNameLower = currentClient.name.trim().toLowerCase();
+      setSavedClientName(nextName);
+      setBookings((prev) =>
+        prev.map((b) =>
+          bookingBelongsToClient(b, currentClient)
+            ? { ...b, clientName: nextName }
+            : b
+        )
+      );
+      setReferrals((prev) =>
+        prev.map((r) =>
+          r.referrerClientId === currentClient.id ||
+          r.referrerName.trim().toLowerCase() === oldNameLower
+            ? { ...r, referrerName: nextName, referrerClientId: currentClient.id }
+            : r
+        )
+      );
+      setCoupons((prev) =>
+        prev.map((c) =>
+          c.assignedClientId === currentClient.id
+            ? { ...c, assignedClientName: nextName }
+            : c
+        )
       );
     }
-    return null;
-  }, [clients, bookings, savedClientName]);
+    return { ok: true };
+  };
+
+  const handleDeleteCurrentClientAccount = () => {
+    if (!currentClient) return;
+    const target = currentClient;
+
+    // Cancel future/pending bookings belonging to this client
+    setBookings((prev) =>
+      prev.map((b) => {
+        if (!bookingBelongsToClient(b, target)) return b;
+        if (
+          b.status === 'Concluído' ||
+          b.status === 'Concluído e Pago' ||
+          b.status === 'Faltou' ||
+          b.status === 'Cancelado'
+        ) {
+          return b;
+        }
+        if (isFutureBookingDate(b.date)) {
+          return { ...b, status: 'Cancelado' };
+        }
+        return b;
+      })
+    );
+
+    // Remove exclusive coupons tied only to this account
+    setCoupons((prev) =>
+      prev.filter((c) => c.assignedClientId !== target.id)
+    );
+
+    // Remove client record and log out
+    setClients((prev) => prev.filter((c) => c.id !== target.id));
+    setCurrentClientId(null);
+    setSavedClientName('');
+    setLoyaltyDiscountClientId(null);
+    setUnauthorizedBookingNotice(false);
+    setAuthNotice('Conta excluída. Esperamos te ver de novo! 💖');
+    setActiveTab('inicio');
+  };
 
   const loyaltyIntentClient = useMemo(
     () =>
@@ -254,9 +540,10 @@ export default function App() {
 
     setClients((prev) =>
       prev.map((c) => {
-        const matches =
-          (phoneDigits && c.whatsapp.replace(/\D/g, '') === phoneDigits) ||
-          c.name.trim().toLowerCase() === lowerName;
+        const matches = booking.cliente_id
+          ? c.id === booking.cliente_id
+          : (phoneDigits && c.whatsapp.replace(/\D/g, '') === phoneDigits) ||
+            (!phoneDigits && c.name.trim().toLowerCase() === lowerName);
         if (!matches) return c;
 
         const countedIds = c.loyaltyBookingIds ?? [];
@@ -287,7 +574,70 @@ export default function App() {
     );
   };
 
+  // Route guard for direct /hoje or /financeiro access
+  useEffect(() => {
+    const checkRestrictedRoute = () => {
+      const path = window.location.pathname.toLowerCase().replace(/\/+$/, '');
+      const hash = window.location.hash
+        .toLowerCase()
+        .replace(/^#\/?/, '')
+        .replace(/\/+$/, '');
+      let target: 'hoje' | 'financeiro' | null = null;
+      if (path === '/hoje' || path.endsWith('/hoje') || hash === 'hoje') {
+        target = 'hoje';
+      } else if (
+        path === '/financeiro' ||
+        path.endsWith('/financeiro') ||
+        hash === 'financeiro'
+      ) {
+        target = 'financeiro';
+      }
+
+      if (!target) {
+        setBlockedAdminRoute(null);
+        return;
+      }
+
+      if (adminAuthenticated) {
+        setBlockedAdminRoute(null);
+        setPreviewFromAdmin(false);
+        setActiveAdminSection(target);
+        setActiveTab('admin');
+      } else {
+        setBlockedAdminRoute(target);
+      }
+    };
+
+    checkRestrictedRoute();
+    window.addEventListener('popstate', checkRestrictedRoute);
+    window.addEventListener('hashchange', checkRestrictedRoute);
+    return () => {
+      window.removeEventListener('popstate', checkRestrictedRoute);
+      window.removeEventListener('hashchange', checkRestrictedRoute);
+    };
+  }, [adminAuthenticated]);
+
+  const clearRestrictedUrl = () => {
+    if (window.location.pathname !== '/' || window.location.hash) {
+      window.history.replaceState(null, '', '/');
+    }
+    setBlockedAdminRoute(null);
+  };
+
+  const handleOpenAdminSection = (section: AdminNavSection) => {
+    if (!adminAuthenticated) {
+      setBlockedAdminRoute(section === 'financeiro' ? 'financeiro' : 'hoje');
+      return;
+    }
+    setBlockedAdminRoute(null);
+    setPreviewFromAdmin(false);
+    setActiveAdminSection(section);
+    setActiveTab('admin');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const navigateToTab = (tab: TabId) => {
+    setBlockedAdminRoute(null);
     setActiveTab(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -327,6 +677,7 @@ export default function App() {
 
     const newBooking: Booking = {
       ...payload,
+      cliente_id: payload.cliente_id ?? currentClient?.id,
       id: `bk-${Date.now()}`,
       status: 'Aguardando sinal',
       depositPaid: false,
@@ -376,10 +727,11 @@ export default function App() {
       const lowerName = newBooking.clientName.trim().toLowerCase();
       setClients((prev) =>
         prev.map((c) => {
-          const matches =
-            (newBooking.loyaltyClientId && c.id === newBooking.loyaltyClientId) ||
-            (phoneDigits && c.whatsapp.replace(/\D/g, '') === phoneDigits) ||
-            c.name.trim().toLowerCase() === lowerName;
+          const matches = newBooking.cliente_id
+            ? c.id === newBooking.cliente_id
+            : (newBooking.loyaltyClientId && c.id === newBooking.loyaltyClientId) ||
+              (phoneDigits && c.whatsapp.replace(/\D/g, '') === phoneDigits) ||
+              (!phoneDigits && c.name.trim().toLowerCase() === lowerName);
           if (!matches) return c;
           return {
             ...c,
@@ -539,9 +891,44 @@ export default function App() {
     );
   };
 
+  const handleUpdateAttendanceStep = (
+    bookingId: string,
+    step: 'chegou' | 'comecou' | 'terminou'
+  ) => {
+    const target = bookings.find((b) => b.id === bookingId);
+    const nowIso = new Date().toISOString();
+    setBookings((prev) =>
+      prev.map((b) => {
+        if (b.id !== bookingId) return b;
+        if (step === 'terminou') {
+          const nextStatus: BookingStatus =
+            b.status === 'Concluído e Pago' ? 'Concluído e Pago' : 'Concluído';
+          return {
+            ...b,
+            attendanceStep: 'terminou',
+            status: nextStatus,
+            completedAt: b.completedAt ?? nowIso,
+          };
+        }
+        return { ...b, attendanceStep: step };
+      })
+    );
+    if (
+      step === 'terminou' &&
+      target &&
+      target.status !== 'Concluído' &&
+      target.status !== 'Concluído e Pago'
+    ) {
+      markClientEffectsOnCompletion(target);
+    }
+  };
+
   const handleAddBlock = (entry: Omit<BlockedEntry, 'id'>) => {
     setBlockedEntries((prev) => [
-      { ...entry, id: `blk-${Date.now()}` },
+      {
+        ...entry,
+        id: `blk-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      },
       ...prev,
     ]);
   };
@@ -862,7 +1249,7 @@ export default function App() {
     setCoupons((prev) => prev.filter((c) => c.id !== id));
   };
 
-  const activeBookingsCount = bookings.filter(
+  const activeBookingsCount = clientBookings.filter(
     (b) =>
       b.status !== 'Cancelado' &&
       b.status !== 'Faltou' &&
@@ -874,6 +1261,66 @@ export default function App() {
     () => galleryItems.find((g) => g.featured && g.consentGranted)?.image,
     [galleryItems]
   );
+
+  // Security lock screen when a client tries to open /hoje or /financeiro directly
+  if (blockedAdminRoute && !adminAuthenticated) {
+    return (
+      <div className="min-h-screen bg-[#121212] text-white flex items-center justify-center px-5">
+        <div className="w-full max-w-sm rounded-[16px] bg-[#1C1C1E] border border-[#2A2A2E] p-7 text-center space-y-5">
+          <div className="w-12 h-12 rounded-full bg-[#141414] border border-[#C9A86A]/60 flex items-center justify-center mx-auto">
+            <Lock className="w-5 h-5 text-[#C9A86A]" strokeWidth={1.7} />
+          </div>
+          <div className="space-y-1.5">
+            <h1 className="font-display text-lg font-bold text-white tracking-[0.04em]">
+              Essa área é só da DK
+            </h1>
+            <p className="text-xs text-[#A1A1AA] leading-relaxed">
+              Você não tem permissão para acessar esta página.
+            </p>
+          </div>
+          <div className="space-y-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                clearRestrictedUrl();
+                navigateToTab('inicio');
+              }}
+              className="w-full h-11 rounded-[12px] bg-[#C9A86A] hover:opacity-90 text-[#121212] font-display text-xs font-bold uppercase tracking-[0.1em] cursor-pointer"
+            >
+              Voltar ao Início
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPendingAdminTarget(blockedAdminRoute);
+                clearRestrictedUrl();
+                setPreviewFromAdmin(false);
+                navigateToTab('admin');
+              }}
+              className="w-full h-9 text-xs text-[#A1A1AA] hover:text-[#C9A86A] cursor-pointer transition-colors"
+            >
+              Sou a DK
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // First-time client onboarding / account recovery (Admin and Admin preview stay directly accessible)
+  if (!currentClient && activeTab !== 'admin' && !previewFromAdmin && !adminAuthenticated) {
+    return (
+      <ClientAuthScreen
+        settings={settings}
+        noticeMessage={authNotice}
+        onEnter={handleClientAuthEnter}
+        onOpenAdmin={() => {
+          setPreviewFromAdmin(false);
+          navigateToTab('admin');
+        }}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#121212] text-white flex flex-col overflow-y-auto">
@@ -898,6 +1345,9 @@ export default function App() {
         onSelectTab={navigateToTab}
         bookingCount={activeBookingsCount}
         salonName={settings.salonName}
+        isAdminAuthenticated={adminAuthenticated && !previewFromAdmin}
+        activeAdminSection={activeAdminSection}
+        onOpenAdminSection={handleOpenAdminSection}
       />
 
       <main className="flex-1 w-full max-w-5xl mx-auto md:px-6 md:pt-8 pb-[120px] md:pb-20">
@@ -928,6 +1378,7 @@ export default function App() {
             existingBookings={bookings}
             blockedEntries={blockedEntries}
             coupons={coupons}
+            currentClient={currentClient}
             loyaltyClient={loyaltyIntentClient}
             onClearLoyaltyIntent={() => setLoyaltyDiscountClientId(null)}
             onConfirmBooking={handleConfirmBooking}
@@ -939,12 +1390,13 @@ export default function App() {
 
         {activeTab === 'agendas' && (
           <MyBookingsScreen
-            bookings={bookings}
+            bookings={clientBookings}
             reviews={reviews}
-            activeClient={activeClient}
+            activeClient={currentClient}
             clients={clients}
             settings={settings}
-            onSelectClientName={setSavedClientName}
+            unauthorizedBookingNotice={unauthorizedBookingNotice}
+            onDismissUnauthorizedNotice={() => setUnauthorizedBookingNotice(false)}
             onUseLoyaltyDiscount={handleUseLoyaltyDiscount}
             onSubmitReview={handleSubmitReview}
             onCancelBooking={handleCancelBooking}
@@ -953,16 +1405,79 @@ export default function App() {
         )}
 
         {activeTab === 'perfil' && (
-          <ProfileScreen
-            activeClient={activeClient}
-            clients={clients}
-            settings={settings}
-            savedClientName={savedClientName}
-            onUpdateClientName={setSavedClientName}
-            onUseLoyaltyDiscount={handleUseLoyaltyDiscount}
-            onCreateReferral={handleCreateReferral}
-            onQuickBook={handleQuickBook}
-          />
+          <div className="space-y-5">
+            {adminAuthenticated && !previewFromAdmin && (
+              <div className="px-5 md:px-0 pt-5 md:pt-0">
+                <div className="rounded-[14px] bg-[#1C1C1E] border border-[#C9A86A]/40 p-4 space-y-3">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#C9A86A]">
+                    Atalhos da DK
+                  </p>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => navigateToTab('galeria')}
+                      className="h-10 rounded-[10px] bg-[#141414] border border-[#2A2A2E] hover:border-[#C9A86A] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <Images className="w-3.5 h-3.5 text-[#C9A86A]" />
+                      Galeria
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => navigateToTab('agendar')}
+                      className="h-10 rounded-[10px] bg-[#141414] border border-[#2A2A2E] hover:border-[#C9A86A] text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                    >
+                      <CalendarPlus className="w-3.5 h-3.5 text-[#C9A86A]" />
+                      Agendar
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {currentClient ? (
+              <ProfileScreen
+                currentClient={currentClient}
+                clients={clients}
+                clientBookings={clientBookings}
+                clientCoupons={clientCoupons}
+                clientReferrals={clientReferrals}
+                settings={settings}
+                onUpdateProfile={handleUpdateCurrentClientProfile}
+                onLogout={handleLogoutClient}
+                onDeleteAccount={handleDeleteCurrentClientAccount}
+                onUseLoyaltyDiscount={handleUseLoyaltyDiscount}
+                onCreateReferral={handleCreateReferral}
+                onQuickBook={handleQuickBook}
+              />
+            ) : (
+              adminAuthenticated && (
+                <div className="px-5 md:px-0">
+                  <div className="rounded-[16px] bg-[#1C1C1E] border border-[#2A2A2E] p-5 space-y-4">
+                    <div className="space-y-1">
+                      <h2 className="font-display text-base font-bold text-white">
+                        Conta DK (Admin)
+                      </h2>
+                      <p className="text-xs text-[#A1A1AA]">
+                        Acesso total ao painel de gestão.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAdminAuthenticated(false);
+                        setActiveAdminSection('hoje');
+                        setPreviewFromAdmin(false);
+                        navigateToTab('inicio');
+                      }}
+                      className="w-full h-11 rounded-[10px] border border-[#3A3A3E] hover:border-white text-white text-xs font-semibold cursor-pointer"
+                    >
+                      Sair do modo Admin
+                    </button>
+                  </div>
+                </div>
+              )
+            )}
+          </div>
         )}
 
         {activeTab === 'admin' && (
@@ -979,16 +1494,29 @@ export default function App() {
             settings={settings}
             monthlyGoal={monthlyGoal}
             isAuthenticated={adminAuthenticated}
-            onLogin={() => setAdminAuthenticated(true)}
+            activeTab={activeAdminSection}
+            onChangeTab={setActiveAdminSection}
+            onLogin={() => {
+              setAdminAuthenticated(true);
+              setActiveAdminSection(pendingAdminTarget ?? 'inicio');
+              setPendingAdminTarget(null);
+            }}
             onLogout={() => {
               setAdminAuthenticated(false);
+              setActiveAdminSection('inicio');
+              setPendingAdminTarget(null);
               setPreviewFromAdmin(false);
             }}
             onUpdateMonthlyGoal={setMonthlyGoal}
             onSaveSettings={handleSaveSettings}
             onResetSettings={handleResetSettings}
             onPreviewAsClient={handlePreviewAsClient}
+            onOpenNewBooking={() => {
+              setPreviewFromAdmin(true);
+              handleQuickBook();
+            }}
             onUpdateBookingStatus={handleUpdateBookingStatus}
+            onUpdateAttendanceStep={handleUpdateAttendanceStep}
             onToggleDepositPaid={handleToggleDepositPaid}
             onToggleRemainingPaid={handleToggleRemainingPaid}
             onToggleBlowdryFee={handleToggleBlowdryFee}
@@ -1045,6 +1573,9 @@ export default function App() {
         activeTab={activeTab}
         onSelectTab={navigateToTab}
         bookingCount={activeBookingsCount}
+        isAdminAuthenticated={adminAuthenticated && !previewFromAdmin}
+        activeAdminSection={activeAdminSection}
+        onOpenAdminSection={handleOpenAdminSection}
       />
 
       {showAboutModal && (

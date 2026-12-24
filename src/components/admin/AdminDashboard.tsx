@@ -359,191 +359,209 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       )}
 
-      {/* 4 Real Metric Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="card-noir p-4 sm:p-5 space-y-1.5">
-          <p className="text-[11px] tracking-[0.12em] uppercase text-[#A8A8A8]">
-            Hoje
-          </p>
-          <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-            {stats.todayCount}
-          </p>
-          <p className="text-[11px] text-[#A8A8A8] font-light tabular-nums">
-            A receber hoje:{' '}
-            <span className="text-[#C6A15B] font-medium">
-              {formatCurrency(stats.todayToReceive)}
-            </span>
-          </p>
-        </div>
-
-        <div className="card-noir p-4 sm:p-5 space-y-1.5">
-          <p className="text-[11px] tracking-[0.12em] uppercase text-[#A8A8A8]">
-            Essa Semana
-          </p>
-          <p className="font-display text-xl sm:text-2xl font-bold text-white tabular-nums truncate">
-            {formatCurrency(stats.weekTotalScheduled)}
-          </p>
-          <p className="text-[11px] text-[#A8A8A8] font-light tabular-nums">
-            Já recebido:{' '}
-            <span className="text-emerald-400 font-medium">
-              {formatCurrency(stats.weekReceived)}
-            </span>
-          </p>
-        </div>
-
-        <div className="card-noir p-4 sm:p-5 space-y-1.5">
-          <p className="text-[11px] tracking-[0.12em] uppercase text-[#A8A8A8]">
-            Esse Mês ({monthRange.label})
-          </p>
-          <p className="font-display text-xl sm:text-2xl font-bold text-white tabular-nums truncate">
-            {formatCurrency(stats.monthBilled)}
-          </p>
-          <p className="text-[11px] text-[#A8A8A8] font-light tabular-nums leading-snug">
-            A receber: {formatCurrency(stats.monthToReceive)} ·{' '}
-            {stats.newClientsCount} novas / {stats.returningClientsCount} retornos
-          </p>
-        </div>
-
-        <div className="card-noir p-4 sm:p-5 space-y-1.5">
-          <p className="text-[11px] tracking-[0.12em] uppercase text-[#A8A8A8]">
-            A Receber
-          </p>
-          <p className="font-display text-xl sm:text-2xl font-bold text-amber-400 tabular-nums truncate">
-            {formatCurrency(stats.totalPendingAll)}
-          </p>
-          <p className="text-[11px] text-[#A8A8A8] font-light">
-            Sinais + restos pendentes
-          </p>
-        </div>
-      </div>
-
-      {/* Meta do Mês */}
-      <div className="card-noir p-4 sm:p-5 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <p className="text-xs font-semibold text-white">
-              Você já fez <span className="text-[#C6A15B] tabular-nums">{goalPct}%</span> da sua meta
+      {/* SEÇÃO 1 - HOJE E ESSA SEMANA */}
+      <div className="space-y-3">
+        <h2 className="font-display text-xs font-bold tracking-[0.14em] uppercase text-[#C9A86A]">
+          Hoje e essa semana
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div className="card-noir p-4 sm:p-5 space-y-1.5">
+            <p className="text-[11px] tracking-[0.12em] uppercase text-[#A8A8A8]">
+              Hoje
             </p>
-            <p className="text-[11px] text-[#A8A8A8] tabular-nums mt-0.5">
-              {formatCurrency(stats.monthBilled)} de {formatCurrency(monthlyGoal)}
+            <p className="font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
+              {stats.todayCount}
+            </p>
+            <p className="text-[11px] text-[#A8A8A8] font-light tabular-nums">
+              A receber hoje:{' '}
+              <span className="text-[#C6A15B] font-medium">
+                {formatCurrency(stats.todayToReceive)}
+              </span>
             </p>
           </div>
 
-          {editingGoal ? (
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                min="1"
-                step="50"
-                value={goalDraft}
-                onChange={(e) => setGoalDraft(e.target.value)}
-                aria-label="Nova meta mensal em reais"
-                className="w-28 h-8 px-2.5 rounded-[8px] bg-[#141414] border border-[#C6A15B] text-white text-xs tabular-nums focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={handleSaveGoal}
-                aria-label="Salvar meta"
-                className="h-8 px-2.5 rounded-[8px] bg-[#C6A15B] text-[#0F0F0F] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-              >
-                <Check className="w-3.5 h-3.5" />
-                OK
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditingGoal(false)}
-                aria-label="Cancelar"
-                className="h-8 w-8 rounded-[8px] border border-[#3A3A3A] text-[#A8A8A8] flex items-center justify-center cursor-pointer"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setGoalDraft(String(monthlyGoal));
-                setEditingGoal(true);
-              }}
-              className="h-8 px-3 rounded-[8px] border border-[#3A3A3A] hover:border-white text-[#A8A8A8] hover:text-white text-xs inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <Pencil className="w-3 h-3" strokeWidth={1.5} />
-              Editar meta
-            </button>
-          )}
-        </div>
+          <div className="card-noir p-4 sm:p-5 space-y-1.5">
+            <p className="text-[11px] tracking-[0.12em] uppercase text-[#A8A8A8]">
+              Essa Semana
+            </p>
+            <p className="font-display text-xl sm:text-2xl font-bold text-white tabular-nums truncate">
+              {formatCurrency(stats.weekTotalScheduled)}
+            </p>
+            <p className="text-[11px] text-[#A8A8A8] font-light tabular-nums">
+              Já recebido:{' '}
+              <span className="text-emerald-400 font-medium">
+                {formatCurrency(stats.weekReceived)}
+              </span>
+            </p>
+          </div>
 
-        <div className="w-full h-2.5 rounded-full bg-[#121212] overflow-hidden">
-          <div
-            className="h-full rounded-full bg-[#C6A15B] transition-all duration-300"
-            style={{ width: `${goalPct}%` }}
-          />
+          <div className="card-noir p-4 sm:p-5 space-y-1.5">
+            <p className="text-[11px] tracking-[0.12em] uppercase text-[#A8A8A8]">
+              A Receber
+            </p>
+            <p className="font-display text-xl sm:text-2xl font-bold text-amber-400 tabular-nums truncate">
+              {formatCurrency(stats.totalPendingAll)}
+            </p>
+            <p className="text-[11px] text-[#A8A8A8] font-light">
+              Sinais + restos pendentes
+            </p>
+          </div>
         </div>
       </div>
 
-      {/* Automation 4 & 5 Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        {/* Retornos Alert */}
-        <button
-          type="button"
-          onClick={() => onNavigateTab?.('retornos')}
-          className="card-noir p-4 text-left flex items-center justify-between gap-3 hover:border-[#C6A15B]/60 transition-colors cursor-pointer"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <RotateCcw className="w-5 h-5 text-[#C6A15B] shrink-0" strokeWidth={1.6} />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-white">
-                {stats.dueThisWeek}{' '}
-                {stats.dueThisWeek === 1 ? 'cliente precisa' : 'clientes precisam'} retocar essa semana
-              </p>
-              <p className="text-[11px] text-[#8A8A8A] mt-0.5">
-                Toque para abrir a aba Retornos
-              </p>
-            </div>
+      {/* SEÇÃO 2 - MÊS E META */}
+      <div className="space-y-3">
+        <h2 className="font-display text-xs font-bold tracking-[0.14em] uppercase text-[#C9A86A]">
+          Mês e meta
+        </h2>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 sm:gap-4">
+          <div className="card-noir p-4 sm:p-5 space-y-1.5">
+            <p className="text-[11px] tracking-[0.12em] uppercase text-[#A8A8A8]">
+              Esse Mês ({monthRange.label})
+            </p>
+            <p className="font-display text-xl sm:text-2xl font-bold text-white tabular-nums truncate">
+              {formatCurrency(stats.monthBilled)}
+            </p>
+            <p className="text-[11px] text-[#A8A8A8] font-light tabular-nums leading-snug">
+              A receber: {formatCurrency(stats.monthToReceive)} ·{' '}
+              {stats.newClientsCount} novas / {stats.returningClientsCount} retornos
+            </p>
           </div>
-          <span className="text-xs font-bold text-[#C6A15B] shrink-0">Ver</span>
-        </button>
 
-        {/* Birthday Card (matching matte palette) */}
-        <div className="rounded-[16px] bg-[#1C1C1E] border border-[#2A2A2E] p-4 flex flex-col justify-between gap-2.5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-start gap-2.5 min-w-0">
-              <Cake className="w-4 h-4 text-[#E8A0B4] shrink-0 mt-0.5" strokeWidth={1.6} />
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-white leading-snug">
-                  Esse mês tem{' '}
-                  <span className="text-[#E8A0B4] tabular-nums">
-                    {stats.birthdays.length}
-                  </span>{' '}
-                  {stats.birthdays.length === 1 ? 'aniversariante' : 'aniversariantes'}. Potencial de{' '}
-                  <span className="text-[#C9A86A] tabular-nums">
-                    {formatCurrency(Math.round(stats.birthdayPotential))}
-                  </span>{' '}
-                  em vendas
+          {/* Meta do Mês */}
+          <div className="card-noir p-4 sm:p-5 space-y-3 lg:col-span-2 flex flex-col justify-center">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-semibold text-white">
+                  Você já fez <span className="text-[#C6A15B] tabular-nums">{goalPct}%</span> da sua meta
                 </p>
-                {currentDayOfMonth >= 20 && stats.birthdaysWithoutBooking.length > 0 && (
-                  <p className="text-[11px] text-[#C9A86A] mt-1">
-                    Aniversariante ainda sem agendamento:{' '}
-                    {stats.birthdaysWithoutBooking.map((b) => b.name).join(', ')}
-                  </p>
-                )}
+                <p className="text-[11px] text-[#A8A8A8] tabular-nums mt-0.5">
+                  {formatCurrency(stats.monthBilled)} de {formatCurrency(monthlyGoal)}
+                </p>
+              </div>
+
+              {editingGoal ? (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    step="50"
+                    value={goalDraft}
+                    onChange={(e) => setGoalDraft(e.target.value)}
+                    aria-label="Nova meta mensal em reais"
+                    className="w-28 h-8 px-2.5 rounded-[8px] bg-[#141414] border border-[#C6A15B] text-white text-xs tabular-nums focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleSaveGoal}
+                    aria-label="Salvar meta"
+                    className="h-8 px-2.5 rounded-[8px] bg-[#C6A15B] text-[#0F0F0F] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    OK
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEditingGoal(false)}
+                    aria-label="Cancelar"
+                    className="h-8 w-8 rounded-[8px] border border-[#3A3A3A] text-[#A8A8A8] flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setGoalDraft(String(monthlyGoal));
+                    setEditingGoal(true);
+                  }}
+                  className="h-8 px-3 rounded-[8px] border border-[#3A3A3A] hover:border-white text-[#A8A8A8] hover:text-white text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Pencil className="w-3 h-3" strokeWidth={1.5} />
+                  Editar meta
+                </button>
+              )}
+            </div>
+
+            <div className="w-full h-2.5 rounded-full bg-[#121212] overflow-hidden">
+              <div
+                className="h-full rounded-full bg-[#C6A15B] transition-all duration-300"
+                style={{ width: `${goalPct}%` }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* SEÇÃO 3 - RELATÓRIOS, RETOQUES E ANIVERSARIANTES */}
+      <div className="space-y-3">
+        <h2 className="font-display text-xs font-bold tracking-[0.14em] uppercase text-[#C9A86A]">
+          Relatórios, retoques e aniversariantes
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Retornos Alert */}
+          <button
+            type="button"
+            onClick={() => onNavigateTab?.('retornos')}
+            className="card-noir p-4 text-left flex items-center justify-between gap-3 hover:border-[#C6A15B]/60 transition-colors cursor-pointer"
+          >
+            <div className="flex items-center gap-3 min-w-0">
+              <RotateCcw className="w-5 h-5 text-[#C6A15B] shrink-0" strokeWidth={1.6} />
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-white">
+                  {stats.dueThisWeek}{' '}
+                  {stats.dueThisWeek === 1 ? 'cliente precisa' : 'clientes precisam'} retocar essa semana
+                </p>
+                <p className="text-[11px] text-[#8A8A8A] mt-0.5">
+                  Toque para abrir a aba Retornos
+                </p>
               </div>
             </div>
-            {stats.birthdays.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setShowBirthdaysModal(true)}
-                className="h-8 px-3 rounded-[8px] bg-[#121212] border border-[#2A2A2E] hover:border-[#C9A86A] text-white text-[11px] font-medium shrink-0 cursor-pointer whitespace-nowrap transition-colors"
-              >
-                Parabenizar todas
-              </button>
+            <span className="text-xs font-bold text-[#C6A15B] shrink-0">Ver</span>
+          </button>
+
+          {/* Birthday Card (matching matte palette) */}
+          <div className="rounded-[16px] bg-[#1C1C1E] border border-[#2A2A2E] p-4 flex flex-col justify-between gap-2.5">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Cake className="w-4 h-4 text-[#E8A0B4] shrink-0 mt-0.5" strokeWidth={1.6} />
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-white leading-snug">
+                    Esse mês tem{' '}
+                    <span className="text-[#E8A0B4] tabular-nums">
+                      {stats.birthdays.length}
+                    </span>{' '}
+                    {stats.birthdays.length === 1 ? 'aniversariante' : 'aniversariantes'}. Potencial de{' '}
+                    <span className="text-[#C9A86A] tabular-nums">
+                      {formatCurrency(Math.round(stats.birthdayPotential))}
+                    </span>{' '}
+                    em vendas
+                  </p>
+                  {currentDayOfMonth >= 20 && stats.birthdaysWithoutBooking.length > 0 && (
+                    <p className="text-[11px] text-[#C9A86A] mt-1">
+                      Aniversariante ainda sem agendamento:{' '}
+                      {stats.birthdaysWithoutBooking.map((b) => b.name).join(', ')}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {stats.birthdays.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowBirthdaysModal(true)}
+                  className="h-8 px-3 rounded-[8px] bg-[#121212] border border-[#2A2A2E] hover:border-[#C9A86A] text-white text-[11px] font-medium shrink-0 cursor-pointer whitespace-nowrap transition-colors"
+                >
+                  Parabenizar todas
+                </button>
+              )}
+            </div>
+            {stats.birthdays.length === 0 && (
+              <p className="text-[11px] text-[#A1A1AA] leading-relaxed">
+                Preencha a data de nascimento na ficha das clientes para gerar cupons NIVER automaticamente.
+              </p>
             )}
           </div>
-          {stats.birthdays.length === 0 && (
-            <p className="text-[11px] text-[#A1A1AA] leading-relaxed">
-              Preencha a data de nascimento na ficha das clientes para gerar cupons NIVER automaticamente.
-            </p>
-          )}
         </div>
       </div>
 
